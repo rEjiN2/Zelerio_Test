@@ -3,6 +3,12 @@
  * This file contains all the API endpoints used across the application
  */
 
+// Rewards API Routes
+export const REWARDS_API_ROUTES = {
+  DAILY_LOGIN_STATUS: "/api/rewards/daily-login",
+  DAILY_LOGIN_CLAIM: "/api/rewards/daily-login/claim",
+};
+
 // Admin API Routes
 export const ADMIN_API_ROUTES = {
     LOGIN: '/api/admin/login',

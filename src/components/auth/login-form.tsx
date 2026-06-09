@@ -4,12 +4,12 @@ import type React from "react"
 import { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
-import { Loader2, Wallet, ExternalLink } from "lucide-react"
+import { Loader2, Wallet, ExternalLink, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import { login as reduxLogin, setLoading } from "@/redux/slices/userAuthSlice"
 import type { RootState } from "@/redux/store"
-import { walletLogin } from "@/services/authApiService"
+import { walletLogin, login as emailLogin } from "@/services/authApiService"
 import { applyWalletSessionToStore } from "@/lib/wallet-session"
 import {
   connectWalletProvider,
@@ -17,6 +17,8 @@ import {
   walletInstallUrl,
 } from "@/lib/wallet-connectors"
 import { COMMON_ROUTES } from "@/routes"
+import { DEMO_USER_EMAIL, DEMO_USER_PASSWORD } from "@/lib/demo-mode"
+import { MSG } from "@/constants/messages"
 import type { WalletProviderId } from "@/types/wallet"
 
 const WALLET_OPTIONS: {
@@ -120,8 +122,8 @@ export function LoginForm() {
         })
 
         toast({
-          title: "Wallet connected",
-          description: "You're signed in to Zelario.",
+          title: MSG.AUTH.WALLET_CONNECTED,
+          description: MSG.AUTH.WALLET_CONNECTED_DESCRIPTION,
           className: "bg-gradient-to-r from-green-500 to-teal-500 text-white border-none",
         })
 
@@ -130,7 +132,7 @@ export function LoginForm() {
         const message =
           err instanceof Error ? err.message : "Could not connect wallet"
         toast({
-          title: "Connection failed",
+          title: MSG.AUTH.CONNECTION_FAILED,
           description: message,
           variant: "destructive",
         })
@@ -141,6 +143,31 @@ export function LoginForm() {
     },
     [dispatch, redirectUrl, router, toast]
   )
+
+  const handleDemoLogin = useCallback(async () => {
+    dispatch(setLoading(true))
+    try {
+      const result = await emailLogin(DEMO_USER_EMAIL, DEMO_USER_PASSWORD)
+      if (!result.success || !result.user) {
+        throw new Error(result.error || "Demo login failed")
+      }
+      dispatch(reduxLogin({ user: result.user, token: result.token }))
+      toast({
+        title: MSG.AUTH.DEMO_LOGIN_SUCCESS,
+        description: MSG.AUTH.DEMO_LOGIN_DESCRIPTION,
+        className: "bg-gradient-to-r from-green-500 to-teal-500 text-white border-none",
+      })
+      router.push(redirectUrl)
+    } catch (err) {
+      toast({
+        title: MSG.AUTH.DEMO_LOGIN_FAILED,
+        description: err instanceof Error ? err.message : MSG.AUTH.TRY_AGAIN,
+        variant: "destructive",
+      })
+    } finally {
+      dispatch(setLoading(false))
+    }
+  }, [dispatch, redirectUrl, router, toast])
 
   const busy = loading || connectingId !== null
 
@@ -209,7 +236,27 @@ export function LoginForm() {
         )}
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-gray-500 leading-relaxed">
+      <div className="mt-4 pt-4 border-t border-white/10">
+        <p className="text-[10px] uppercase tracking-widest text-gray-500 mb-2 text-center">
+          Demo access
+        </p>
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={handleDemoLogin}
+          className="w-full h-11 justify-center gap-2 bg-yellow-500/10 border border-yellow-500/30 hover:bg-yellow-500/20 text-yellow-300 rounded-xl"
+          variant="outline"
+        >
+          {loading ? (
+            <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+          ) : (
+            <LogIn className="h-4 w-4 shrink-0" />
+          )}
+          <span className="font-semibold text-sm">Demo Login</span>
+        </Button>
+      </div>
+
+      <p className="mt-4 text-center text-[11px] text-gray-500 leading-relaxed">
         By connecting, you agree to sign a one-time message to verify wallet
         ownership. Email and password sign-in are no longer required.
       </p>

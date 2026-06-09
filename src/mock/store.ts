@@ -15,6 +15,8 @@ export const mockStore = {
   notifications: [...demoNotifications],
   chainCasts: [...demoChainCasts],
   hiddenNftTokenIds: [] as string[],
+  dailyLoginLastClaim: null as string | null,
+  dailyCheckinDate: null as string | null,
   nftReports: [] as Array<{
     _id: string;
     tokenId: string;

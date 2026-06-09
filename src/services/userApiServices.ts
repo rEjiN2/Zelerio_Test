@@ -1,5 +1,5 @@
 import API from "@/lib/api-client";
-import { USER_API_ROUTES } from "@/routes";
+import { USER_API_ROUTES, REWARDS_API_ROUTES } from "@/routes";
 import { AxiosError } from "axios";
 
 // User interfaces
@@ -359,5 +359,29 @@ export const userApiService = {
     } catch (error) {
       return handleApiError(error as AxiosError<ApiErrorData>, "Failed to fetch referral history");
     }
-  }
+  },
+
+  getDailyLoginStatus: async (): Promise<ApiResponse<{ eligible: boolean; lastClaimDate: string | null; rewardAmount: number }>> => {
+    try {
+      const response = await API.get(REWARDS_API_ROUTES.DAILY_LOGIN_STATUS);
+      if (response.data?.success !== false) {
+        return { success: true, data: response.data?.data ?? response.data };
+      }
+      return { success: false, error: "Failed to fetch daily login status" };
+    } catch (error) {
+      return handleApiError(error as AxiosError<ApiErrorData>, "Failed to fetch daily login status");
+    }
+  },
+
+  claimDailyLoginReward: async (): Promise<ApiResponse<{ success: boolean; message: string; rewardAmount: number }>> => {
+    try {
+      const response = await API.post(REWARDS_API_ROUTES.DAILY_LOGIN_CLAIM);
+      if (response.data?.success) {
+        return { success: true, data: response.data };
+      }
+      return { success: false, error: response.data?.error || "Failed to claim reward" };
+    } catch (error) {
+      return handleApiError(error as AxiosError<ApiErrorData>, "Failed to claim reward");
+    }
+  },
 };
