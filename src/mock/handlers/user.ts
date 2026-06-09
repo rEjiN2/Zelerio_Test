@@ -3,6 +3,7 @@ import {
   DEMO_USER_PASSWORD,
   DEMO_WALLET_ADDRESS,
 } from "@/lib/demo-mode";
+import { MSG } from "@/constants/messages";
 import { DEMO_IMAGES } from "@/lib/demo-images";
 import {
   demoUser,
@@ -257,11 +258,15 @@ export function handleUserApi(
   }
 
   if (m === "GET" && path === "/api/user/points/checkin-status") {
+    const today = new Date().toISOString().split("T")[0];
+    const hasCheckedInToday = mockStore.dailyCheckinDate === today;
     return ok(
       successData({
-        hasCheckedInToday: false,
+        hasCheckedInToday,
         currentStreak: mockStore.currentUser.dailyCheckin.streak,
-        nextCheckInAvailable: null,
+        nextCheckInAvailable: hasCheckedInToday
+          ? new Date(Date.now() + 86_400_000).toISOString()
+          : null,
       })
     );
   }
@@ -281,12 +286,32 @@ export function handleUserApi(
   }
 
   if (m === "POST" && path === "/api/user/points/daily-checkin") {
+    const today = new Date().toISOString().split("T")[0];
+    if (mockStore.dailyCheckinDate === today) {
+      return {
+        data: { success: false, error: MSG.API.ALREADY_CHECKED_IN_TODAY },
+        status: 400,
+        statusText: "Bad Request",
+      };
+    }
+    const CHECKIN_REWARD = 50;
+    mockStore.dailyCheckinDate = today;
+    const newStreak = mockStore.currentUser.dailyCheckin.streak + 1;
+    mockStore.currentUser = {
+      ...mockStore.currentUser,
+      totalPoints: (mockStore.currentUser.totalPoints || 0) + CHECKIN_REWARD,
+      dailyCheckin: {
+        ...mockStore.currentUser.dailyCheckin,
+        streak: newStreak,
+        lastCheckIn: new Date().toISOString(),
+      },
+    };
     return ok(
       successData({
         success: true,
-        pointsAwarded: 10,
-        streakCount: mockStore.currentUser.dailyCheckin.streak + 1,
-        message: "Daily check-in complete",
+        pointsAwarded: CHECKIN_REWARD,
+        streakCount: newStreak,
+        message: `Daily check-in complete! +${CHECKIN_REWARD} points`,
       })
     );
   }
@@ -981,6 +1006,43 @@ export function handleUserApi(
   // —— AI trading (under /api/user) ——
   if (path.startsWith("/api/user/ai-trading") || path.startsWith("/api/ai-trading")) {
     return handleAiTrading(m, path, body);
+  }
+
+  // —— Daily Login Bonus rewards ——
+  const DAILY_REWARD_AMOUNT = 50;
+
+  if (m === "GET" && path === "/api/rewards/daily-login") {
+    const today = new Date().toISOString().split("T")[0];
+    const lastClaimDate = mockStore.dailyLoginLastClaim ?? null;
+    const eligible = lastClaimDate !== today;
+    return ok(
+      successData({
+        eligible,
+        lastClaimDate,
+        rewardAmount: DAILY_REWARD_AMOUNT,
+      })
+    );
+  }
+
+  if (m === "POST" && path === "/api/rewards/daily-login/claim") {
+    const today = new Date().toISOString().split("T")[0];
+    if (mockStore.dailyLoginLastClaim === today) {
+      return {
+        data: { success: false, error: MSG.API.ALREADY_CLAIMED_TODAY },
+        status: 400,
+        statusText: "Bad Request",
+      };
+    }
+    mockStore.dailyLoginLastClaim = today;
+    mockStore.currentUser = {
+      ...mockStore.currentUser,
+      totalPoints: (mockStore.currentUser.totalPoints || 0) + DAILY_REWARD_AMOUNT,
+    };
+    return ok({
+      success: true,
+      message: "Reward claimed successfully",
+      rewardAmount: DAILY_REWARD_AMOUNT,
+    });
   }
 
   return null;
